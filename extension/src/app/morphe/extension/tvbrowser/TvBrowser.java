@@ -3,6 +3,7 @@ package app.morphe.extension.tvbrowser;
 import android.app.Activity;
 import android.app.Application;
 import android.content.pm.PackageManager;
+import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
@@ -13,8 +14,10 @@ import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.Window;
+import android.view.WindowManager;
 
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
@@ -25,7 +28,7 @@ import java.util.WeakHashMap;
 /**
  * Makes a Chromium browser (Cromite) usable with a TV remote.
  *
- * In the main browser window the D-pad moves an on-screen pointer:
+ * On every screen of the app the D-pad moves an on-screen pointer:
  * - arrows move it, faster the longer they are held;
  * - OK taps where it points, and holding OK long-presses (the link menu);
  * - pushing it against the top or bottom of the screen scrolls the page, left and right edges
@@ -34,15 +37,14 @@ import java.util.WeakHashMap;
  * - it fades out after a few seconds; the next arrow press brings it back where it was.
  * While the address bar is being edited, the arrows go to it as usual.
  *
- * Every screen of the app (settings, bookmarks, history) also gets a bold outline around the
- * selected item, since Chromium's own highlight is hard to see on a TV.
+ * While a text field has the keys, the selected item gets a bold outline instead, since
+ * Chromium's own highlight is hard to see on a TV.
  *
  * Only active on Android TV devices or devices without a touchscreen.
  */
 @SuppressWarnings("unused")
 public final class TvBrowser {
     private static final String TAG = "MorpheTvBrowser";
-    private static final String MAIN_ACTIVITY = "org.chromium.chrome.browser.ChromeTabbedActivity";
 
     private static boolean registered;
     private static final WeakHashMap<Activity, Object> ATTACHED = new WeakHashMap<>();
@@ -70,11 +72,7 @@ public final class TvBrowser {
     private static void attach(Activity activity) {
         try {
             if (activity.isDestroyed() || ATTACHED.containsKey(activity)) return;
-            Outline outline = new Outline(activity);
-            ATTACHED.put(activity, outline);
-            if (MAIN_ACTIVITY.equals(activity.getClass().getName())) {
-                new Pointer(activity, outline);
-            }
+            ATTACHED.put(activity, new Pointer(activity, new Outline(activity)));
             Log.i(TAG, "attached to " + activity.getClass().getName());
         } catch (Throwable t) {
             Log.e(TAG, "attach failed", t);
@@ -95,7 +93,10 @@ public final class TvBrowser {
         @Override public void onActivityPaused(Activity a) { }
         @Override public void onActivityStopped(Activity a) { }
         @Override public void onActivitySaveInstanceState(Activity a, Bundle b) { }
-        @Override public void onActivityDestroyed(Activity a) { ATTACHED.remove(a); }
+        @Override public void onActivityDestroyed(Activity a) {
+            Object p = ATTACHED.remove(a);
+            if (p instanceof Pointer) ((Pointer) p).dispose();
+        }
     }
 
     // ---- outline ------------------------------------------------------------------
@@ -180,7 +181,11 @@ public final class TvBrowser {
 
     // ---- pointer ------------------------------------------------------------------
 
-    /** The D-pad pointer of the main browser window. */
+    /**
+     * The D-pad pointer of one screen. The dot is drawn in a window of its own, just above the
+     * screen's window, that can't take touches or keys: the page is a separate surface that
+     * covers anything drawn in the screen's own window.
+     */
     static final class Pointer implements Runnable, ViewTreeObserver.OnWindowFocusChangeListener {
         private static final int UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8;
         private static final long FRAME_MS = 16;
@@ -194,6 +199,9 @@ public final class TvBrowser {
         private final int radius;
         private final GradientDrawable dot;
         private final Handler handler = new Handler(Looper.getMainLooper());
+        /** The dot's window: a transparent view the size of the screen. */
+        private View layer;
+        private boolean layerAdded;
 
         private float x = -1, y = -1;
         private int held;
@@ -204,6 +212,17 @@ public final class TvBrowser {
         /** Pressing OK: a touch is down at the pointer. */
         private boolean touching;
         private long touchDownTime;
+
+        /** After a click: if it opened the keyboard on a text field, get out of the way. */
+        private final Runnable checkEditing = new Runnable() {
+            @Override
+            public void run() {
+                if (editingText()) {
+                    setVisible(false);
+                    outline.setSuppressed(false);
+                }
+            }
+        };
 
         private final Runnable hide = new Runnable() {
             @Override
@@ -293,10 +312,12 @@ public final class TvBrowser {
                 dot.setColor(0xF0FFFFFF);
                 dot.invalidateSelf();
                 scheduleHide();
+                handler.postDelayed(checkEditing, 400);
                 return true;
             }
             if (!down) return false;
             if (editingText()) {
+                setVisible(false);
                 outline.setSuppressed(false);
                 return false;
             }
@@ -390,19 +411,54 @@ public final class TvBrowser {
                 if (v == visible) return;
                 visible = v;
                 if (v) {
+                    if (!addLayer()) {
+                        visible = false;
+                        return;
+                    }
                     if (x < 0 || y < 0) {
                         x = decor.getWidth() / 2f;
                         y = decor.getHeight() / 2f;
                     }
-                    decor.getOverlay().add(dot);
+                    layer.getOverlay().add(dot);
                     place();
                 } else {
-                    decor.getOverlay().remove(dot);
+                    if (layer != null) layer.getOverlay().remove(dot);
                     held = 0;
                 }
             } catch (Throwable t) {
                 Log.e(TAG, "pointer show/hide failed", t);
             }
+        }
+
+        private boolean addLayer() {
+            if (layerAdded) return true;
+            try {
+                if (layer == null) layer = new View(activity);
+                // A sub-window of the screen's window: same size and place, drawn above it and its
+                // page surface. It never takes focus or touches.
+                WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+                        WindowManager.LayoutParams.TYPE_APPLICATION_SUB_PANEL,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                        PixelFormat.TRANSLUCENT);
+                activity.getWindowManager().addView(layer, lp);
+                layerAdded = true;
+            } catch (Throwable t) {
+                Log.e(TAG, "can't add the pointer window", t);
+            }
+            return layerAdded;
+        }
+
+        void dispose() {
+            handler.removeCallbacks(this);
+            handler.removeCallbacks(hide);
+            handler.removeCallbacks(checkEditing);
+            try {
+                if (layerAdded) activity.getWindowManager().removeView(layer);
+            } catch (Throwable t) {
+                Log.e(TAG, "can't remove the pointer window", t);
+            }
+            layerAdded = false;
         }
 
         private void place() {

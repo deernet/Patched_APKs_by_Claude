@@ -1,5 +1,6 @@
 package android.view;
 public class View {
+  public View(){throw new RuntimeException();} public View(android.content.Context c){throw new RuntimeException();}
   public interface OnKeyListener { boolean onKey(View v, int keyCode, KeyEvent event); }
   public void setOnKeyListener(OnKeyListener l){throw new RuntimeException();}
   public boolean performClick(){throw new RuntimeException();}
