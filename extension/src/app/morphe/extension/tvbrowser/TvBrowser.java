@@ -103,7 +103,7 @@ public final class TvBrowser {
 
     /** A bold outline around the focused view of one window. */
     static final class Outline implements ViewTreeObserver.OnGlobalFocusChangeListener,
-            ViewTreeObserver.OnPreDrawListener {
+            ViewTreeObserver.OnPreDrawListener, ViewTreeObserver.OnWindowFocusChangeListener {
         private final View decor;
         private final GradientDrawable drawable;
         private final int pad;
@@ -111,6 +111,8 @@ public final class TvBrowser {
         private View focused;
         private boolean shown;
         private boolean suppressed;
+        /** A menu or dialog is over this screen: it draws its own selection. */
+        private boolean covered;
         private int lastL, lastT, lastR, lastB;
 
         Outline(Activity activity) {
@@ -125,6 +127,7 @@ public final class TvBrowser {
             ViewTreeObserver vto = decor.getViewTreeObserver();
             vto.addOnGlobalFocusChangeListener(this);
             vto.addOnPreDrawListener(this);
+            vto.addOnWindowFocusChangeListener(this);
             focused = decor.findFocus();
         }
 
@@ -142,6 +145,12 @@ public final class TvBrowser {
         }
 
         @Override
+        public void onWindowFocusChanged(boolean hasFocus) {
+            covered = !hasFocus;
+            update();
+        }
+
+        @Override
         public boolean onPreDraw() {
             if (shown || focused != null) update();
             return true;
@@ -150,7 +159,7 @@ public final class TvBrowser {
         private void update() {
             try {
                 View f = focused;
-                boolean show = !suppressed && f != null && f != decor && f.isAttachedToWindow() && f.isShown()
+                boolean show = !suppressed && !covered && f != null && f != decor && f.isAttachedToWindow() && f.isShown()
                         && f.getWidth() > 0 && f.getWidth() < decor.getWidth() * 0.95f
                         && f.getHeight() < decor.getHeight() * 0.9f;
                 if (!show) {
@@ -386,14 +395,16 @@ public final class TvBrowser {
             if ((held & RIGHT) != 0) dx += speed;
             if ((held & UP) != 0) dy -= speed;
             if ((held & DOWN) != 0) dy += speed;
-            float nx = Math.max(0, Math.min(w - 1, x + dx));
-            float ny = Math.max(0, Math.min(h - 1, y + dy));
+            // Keep the whole dot on screen.
+            float m = radius;
+            float nx = Math.max(m, Math.min(w - 1 - m, x + dx));
+            float ny = Math.max(m, Math.min(h - 1 - m, y + dy));
             // Pushing against an edge scrolls the page that way.
             float vs = 0, hs = 0;
-            if (dy < 0 && ny <= 0) vs = 1;
-            if (dy > 0 && ny >= h - 1) vs = -1;
-            if (dx < 0 && nx <= 0) hs = -1;
-            if (dx > 0 && nx >= w - 1) hs = 1;
+            if (dy < 0 && ny <= m) vs = 1;
+            if (dy > 0 && ny >= h - 1 - m) vs = -1;
+            if (dx < 0 && nx <= m) hs = -1;
+            if (dx > 0 && nx >= w - 1 - m) hs = 1;
             if ((vs != 0 || hs != 0) && now - lastScroll >= SCROLL_EVERY_MS) {
                 lastScroll = now;
                 scroll(vs, hs);
