@@ -36,7 +36,11 @@ There's no ready-made APK here. YouTube Music is Google's app, so this repo only
 ### On Android, with Morphe Manager (no PC)
 
 1. Install [Morphe Manager](https://github.com/MorpheApp) on a phone, or straight on the TV box.
-2. In Manager, add a patch source and paste this repo's URL:
+2. On that device, open this link. Morphe Manager picks it up and offers to add the source:
+
+   **[Add to Morphe Manager](https://morphe.software/add-source?github=deernet/Patched_APKs_by_Claude&name=TV%20remote%20patches)**
+
+   Or add a source in Manager yourself and paste this URL. Copy and paste it rather than typing it, because one wrong character (like a dash instead of an underscore) gives "patch bundle could not be downloaded":
 
    ```
    https://github.com/deernet/Patched_APKs_by_Claude
