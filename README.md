@@ -15,11 +15,9 @@ Sideloaded onto a TV box, YouTube Music is a touch app: half the screen can't be
 
 It only turns on for Android TV devices, or devices without a touchscreen, so a patched phone build behaves exactly like stock.
 
-### Happy accident: no "Continue watching?" pause
+### "Continue watching?" pause
 
-With this patch and the official Morphe patches together, the "Video paused. Continue watching?" message still shows up after a couple of hours, **but playback doesn't actually pause.** Music just keeps going, which is what you want on a TV.
-
-To be honest about it: this patch doesn't touch that prompt. It's most likely a side effect of one of the official patches (the stream or version spoofing ones are the best guess), so it could change when those patches update.
+This patch doesn't touch the "Video paused. Continue watching?" prompt. An earlier version of this README said playback kept going after the prompt appeared. That turned out to be luck: it does pause sometimes, so don't count on it. A patch that stops the auto-pause is being worked on.
 
 ## Tested on
 
