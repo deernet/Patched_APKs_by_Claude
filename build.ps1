@@ -48,12 +48,19 @@ Copy-Item "$out\dex\classes.dex" "$out\bundle\extensions\tvremote\tvremote.mpe"
 $patchSrc = Get-ChildItem "$root\patch\src" -Recurse -Filter *.java | ForEach-Object FullName
 Invoke-Tool $javac (@('--release', '17', '-cp', $morphe, '-d', "$out\bundle") + $patchSrc)
 
+# 3b. The same patch classes as DEX, for Morphe Manager on Android (Desktop uses the .class files).
+New-Item -ItemType Directory -Force "$out\patch-dex" | Out-Null
+$patchClasses = Get-ChildItem "$out\bundle" -Recurse -Filter *.class | ForEach-Object FullName
+Invoke-Tool $java (@('-cp', $r8, 'com.android.tools.r8.D8', '--release', '--min-api', '26',
+    '--lib', $jdk, '--classpath', $morphe, '--output', "$out\patch-dex") + $patchClasses)
+Copy-Item "$out\patch-dex\classes.dex" "$out\bundle\classes.dex"
+
 # 4. Bundle.
 @"
 Manifest-Version: 1.0
 Name: TV remote patches
 Description: Makes YouTube Music usable with a TV remote
-Version: 0.1.1
+Version: 0.1.2
 Author: deernet
 License: GPLv3
 Patcher-Version: 2.8.2

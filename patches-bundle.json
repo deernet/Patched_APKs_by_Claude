@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-05T00:00:00",
-  "description": "## 0.1.1\n\n* The patch is now on by default, so it's included when you patch YouTube Music. It does nothing on phones.\n* Added this repo as a Morphe Manager patch source.",
-  "download_url": "https://github.com/deernet/Patched_APKs_by_Claude/releases/download/v0.1.1/patches-0.1.1.mpp",
+  "created_at": "2026-12-04T23:35:56",
+  "description": "## 0.1.2\n\n* Fixed Morphe Manager on Android not loading the bundle (it needs the patch compiled to DEX).",
+  "download_url": "https://github.com/deernet/Patched_APKs_by_Claude/releases/download/v0.1.2/patches-0.1.2.mpp",
   "signature_download_url": "",
-  "version": "0.1.1"
+  "version": "0.1.2"
 }

@@ -55,7 +55,7 @@ Morphe Desktop is a Java app, so this works anywhere Java 17+ runs.
    ```sh
    java -jar morphe-desktop-<version>-all.jar patch \
      -p https://github.com/MorpheApp/morphe-patches \
-     -p patches-0.1.1.mpp \
+     -p patches-0.1.2.mpp \
      -o ytm-tv.apk com.google.android.apps.youtube.music.apk
    ```
 
