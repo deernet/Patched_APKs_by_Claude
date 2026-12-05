@@ -7,6 +7,7 @@ public final class ViewTreeObserver {
   public void addOnWindowFocusChangeListener(OnWindowFocusChangeListener l){throw new RuntimeException();}
   public void addOnGlobalLayoutListener(OnGlobalLayoutListener l){throw new RuntimeException();}
   public void addOnGlobalFocusChangeListener(OnGlobalFocusChangeListener l){throw new RuntimeException();}
+  public void removeOnGlobalFocusChangeListener(OnGlobalFocusChangeListener l){throw new RuntimeException();}
   public void addOnPreDrawListener(OnPreDrawListener l){throw new RuntimeException();}
 }
 
