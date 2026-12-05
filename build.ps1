@@ -24,7 +24,7 @@ $r8     = $R8Jar
 $out    = Join-Path $root 'build'
 
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
-New-Item -ItemType Directory -Force "$out\stubs", "$out\ext-classes", "$out\dex", "$out\bundle\extensions\tvremote" | Out-Null
+New-Item -ItemType Directory -Force "$out\stubs", "$out\ext-classes" | Out-Null
 
 function Invoke-Tool { param([string]$exe, [string[]]$toolArgs)
     & $exe @toolArgs
@@ -36,13 +36,17 @@ $stubSrc = Get-ChildItem "$root\extension\stubs" -Recurse -Filter *.java | ForEa
 Invoke-Tool $javac (@('--release', '11', '-nowarn', '-d', "$out\stubs") + $stubSrc)
 Invoke-Tool $jarExe @('cf', "$out\android-stubs.jar", '-C', "$out\stubs", '.')
 
-# 2. Extension classes -> dex (.mpe).
+# 2. Extension classes -> one dex (.mpe) per extension package, so each patch adds only its own classes.
 $extSrc = Get-ChildItem "$root\extension\src" -Recurse -Filter *.java | ForEach-Object FullName
 Invoke-Tool $javac (@('--release', '11', '-cp', "$out\android-stubs.jar", '-d', "$out\ext-classes") + $extSrc)
-$extClasses = Get-ChildItem "$out\ext-classes" -Recurse -Filter *.class | ForEach-Object FullName
-Invoke-Tool $java (@('-cp', $r8, 'com.android.tools.r8.D8', '--release', '--min-api', '26',
-    '--lib', $jdk, '--lib', "$out\android-stubs.jar", '--output', "$out\dex") + $extClasses)
-Copy-Item "$out\dex\classes.dex" "$out\bundle\extensions\tvremote\tvremote.mpe"
+foreach ($ext in Get-ChildItem "$out\ext-classes\app\morphe\extension" -Directory) {
+    $name = $ext.Name
+    New-Item -ItemType Directory -Force "$out\dex-$name", "$out\bundle\extensions\$name" | Out-Null
+    $extClasses = Get-ChildItem $ext.FullName -Recurse -Filter *.class | ForEach-Object FullName
+    Invoke-Tool $java (@('-cp', $r8, 'com.android.tools.r8.D8', '--release', '--min-api', '26',
+        '--lib', $jdk, '--lib', "$out\android-stubs.jar", '--output', "$out\dex-$name") + $extClasses)
+    Copy-Item "$out\dex-$name\classes.dex" "$out\bundle\extensions\$name\$name.mpe"
+}
 
 # 3. Patch classes, compiled against the patcher inside Morphe Desktop.
 $patchSrc = Get-ChildItem "$root\patch\src" -Recurse -Filter *.java | ForEach-Object FullName
@@ -59,8 +63,8 @@ Copy-Item "$out\patch-dex\classes.dex" "$out\bundle\classes.dex"
 @"
 Manifest-Version: 1.0
 Name: TV remote patches
-Description: Makes YouTube Music usable with a TV remote
-Version: 0.1.2
+Description: Makes YouTube Music usable with a TV remote and stops the Continue watching pause
+Version: 0.1.3
 Author: deernet
 License: GPLv3
 Patcher-Version: 2.8.2

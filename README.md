@@ -15,9 +15,11 @@ Sideloaded onto a TV box, YouTube Music is a touch app: half the screen can't be
 
 It only turns on for Android TV devices, or devices without a touchscreen, so a patched phone build behaves exactly like stock.
 
-### "Continue watching?" pause
+### Disable Continue watching pause
 
-This patch doesn't touch the "Video paused. Continue watching?" prompt. An earlier version of this README said playback kept going after the prompt appeared. That turned out to be luck: it does pause sometimes, so don't count on it. A patch that stops the auto-pause is being worked on.
+The bundle has a second patch for the "Video paused. Continue watching?" prompt. YouTube Music remembers when you last pressed a button or touched the screen, and pauses playback when that gets too old. This patch tells the app "the user is here" every 5 minutes, which is exactly what a button press does, so the pause never comes.
+
+It's separate from the remote patch and works on phones too. It's on by default; turn it off in Manager if you'd rather keep the prompt. (An earlier version of this README said the official patches already stopped the pause. That was luck, and it does pause without this patch.)
 
 ## Tested on
 
@@ -44,7 +46,7 @@ There's no ready-made APK here. YouTube Music is Google's app, so this repo only
    https://github.com/deernet/Patched_APKs_by_Claude
    ```
 
-3. Patch YouTube Music as usual. **TV remote navigation** is listed and on by default. Keep the official Morphe patches enabled too if you want them, including GmsCore support so you can sign in.
+3. Patch YouTube Music as usual. **TV remote navigation** and **Disable Continue watching pause** are listed and on by default. Keep the official Morphe patches enabled too if you want them, including GmsCore support so you can sign in.
 4. Install the result on the TV box. If you patched on a phone, send the APK over with an app like Send Files to TV, or with `adb install`.
 
 ### On a computer, with Morphe Desktop (Windows, macOS or Linux)
@@ -57,7 +59,7 @@ Morphe Desktop is a Java app, so this works anywhere Java 17+ runs.
    ```sh
    java -jar morphe-desktop-<version>-all.jar patch \
      -p https://github.com/MorpheApp/morphe-patches \
-     -p patches-0.1.2.mpp \
+     -p patches-0.1.3.mpp \
      -o ytm-tv.apk com.google.android.apps.youtube.music.apk
    ```
 

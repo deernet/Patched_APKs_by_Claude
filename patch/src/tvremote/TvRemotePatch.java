@@ -48,13 +48,23 @@ public final class TvRemotePatch {
                     return in;
                 });
                 builder.execute(context -> {
-                    hookOnCreate(context);
+                    hookOnCreate(context, HOOK);
                     return Unit.INSTANCE;
                 });
                 return Unit.INSTANCE;
             });
 
-    private static void hookOnCreate(BytecodePatchContext context) {
+    /** Any version of YouTube Music. */
+    static Compatibility anyYouTubeMusic() {
+        return new Compatibility(MUSIC_PACKAGE, "YouTube Music", "",
+                null, (Integer) null, null,
+                java.util.Collections.singletonList(new app.morphe.patcher.patch.AppTarget(
+                        null, java.util.Collections.emptyMap(), false, null, null)),
+                null);
+    }
+
+    /** Inserts {@code hook} at the start of MusicActivity's onCreate (or the first superclass that has one). */
+    static void hookOnCreate(BytecodePatchContext context, String hook) {
         String type = MAIN_ACTIVITY;
         // Walk up from MusicActivity to the first app class that declares onCreate(Bundle).
         while (type != null && !type.startsWith("Landroid/") && !type.startsWith("Landroidx/")) {
@@ -65,7 +75,7 @@ public final class TvRemotePatch {
                 List<? extends CharSequence> params = method.getParameterTypes();
                 if (params.size() == 1 && params.get(0).toString().equals("Landroid/os/Bundle;")
                         && method.getImplementation() != null) {
-                    InstructionExtensions.INSTANCE.addInstruction(method, 0, HOOK);
+                    InstructionExtensions.INSTANCE.addInstruction(method, 0, hook);
                     return;
                 }
             }
