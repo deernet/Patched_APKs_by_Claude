@@ -53,7 +53,7 @@ Invoke-Tool $javac (@('--release', '17', '-cp', $morphe, '-d', "$out\bundle") + 
 Manifest-Version: 1.0
 Name: TV remote patches
 Description: Makes YouTube Music usable with a TV remote
-Version: 0.1.0
+Version: 0.1.1
 Author: deernet
 License: GPLv3
 Patcher-Version: 2.8.2

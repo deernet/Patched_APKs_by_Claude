@@ -33,9 +33,10 @@ public final class TvRemotePatch {
             "Makes the app usable with a TV remote: everything you can tap can be selected with the D-pad, "
                     + "the selection is outlined, and the selection starts in the content instead of the mini-player. "
                     + "Only active on Android TV devices.",
-            false,
+            // On by default: it does nothing on phones, so it's safe to include in every build.
+            true,
             builder -> {
-                builder.compatibleWith(new Compatibility(MUSIC_PACKAGE, MUSIC_PACKAGE, "",
+                builder.compatibleWith(new Compatibility(MUSIC_PACKAGE, "YouTube Music", "",
                         null, (Integer) null, null,
                         // A null version means any version of the app.
                         java.util.Collections.singletonList(new app.morphe.patcher.patch.AppTarget(

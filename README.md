@@ -15,6 +15,12 @@ Sideloaded onto a TV box, YouTube Music is a touch app: half the screen can't be
 
 It only turns on for Android TV devices, or devices without a touchscreen, so a patched phone build behaves exactly like stock.
 
+### Happy accident: no "Continue watching?" pause
+
+With this patch and the official Morphe patches together, the "Video paused. Continue watching?" message still shows up after a couple of hours, **but playback doesn't actually pause.** Music just keeps going, which is what you want on a TV.
+
+To be honest about it: this patch doesn't touch that prompt. It's most likely a side effect of one of the official patches (the stream or version spoofing ones are the best guess), so it could change when those patches update.
+
 ## Tested on
 
 | Device | Android | YouTube Music |
@@ -25,13 +31,31 @@ Other versions and boxes probably work, since the patch hooks `onCreate` and doe
 
 ## Install
 
-1. Download `tv-remote-patches.mpp` from [Releases](../../releases), or build it (below).
-2. Patch YouTube Music with Morphe Desktop, together with the official Morphe patches if you want them:
+There's no ready-made APK here. YouTube Music is Google's app, so this repo only ships the patch, the same way Morphe and ReVanced do. You patch your own copy, and you don't need a PC for it.
 
-   ```powershell
-   java -jar morphe-desktop-<version>-all.jar patch `
-     -p https://github.com/MorpheApp/morphe-patches `
-     -p tv-remote-patches.mpp `
+### On Android, with Morphe Manager (no PC)
+
+1. Install [Morphe Manager](https://github.com/MorpheApp) on a phone, or straight on the TV box.
+2. In Manager, add a patch source and paste this repo's URL:
+
+   ```
+   https://github.com/deernet/Patched_APKs_by_Claude
+   ```
+
+3. Patch YouTube Music as usual. **TV remote navigation** is listed and on by default. Keep the official Morphe patches enabled too if you want them, including GmsCore support so you can sign in.
+4. Install the result on the TV box. If you patched on a phone, send the APK over with an app like Send Files to TV, or with `adb install`.
+
+### On a computer, with Morphe Desktop (Windows, macOS or Linux)
+
+Morphe Desktop is a Java app, so this works anywhere Java 17+ runs.
+
+1. Download `patches-<version>.mpp` from [Releases](../../releases), or build it (below).
+2. Patch YouTube Music, together with the official Morphe patches if you want them:
+
+   ```sh
+   java -jar morphe-desktop-<version>-all.jar patch \
+     -p https://github.com/MorpheApp/morphe-patches \
+     -p patches-0.1.1.mpp \
      -o ytm-tv.apk com.google.android.apps.youtube.music.apk
    ```
 
@@ -46,6 +70,8 @@ You need JDK 17 or newer, the Morphe Desktop jar (the patch compiles against the
 ```
 
 That writes `tv-remote-patches.mpp` next to the script.
+
+To release a new version, bump `Version:` in `build.ps1`, then update `version` and `download_url` in [patches-bundle.json](patches-bundle.json) and `version` in [patches-list.json](patches-list.json). Morphe Manager reads those two files to find updates. Then attach the bundle to a GitHub release as `patches-<version>.mpp`.
 
 ## How it works
 
