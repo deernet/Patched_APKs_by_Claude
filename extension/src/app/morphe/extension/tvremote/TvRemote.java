@@ -43,6 +43,7 @@ public final class TvRemote implements
         ViewTreeObserver.OnGlobalLayoutListener,
         ViewTreeObserver.OnGlobalFocusChangeListener,
         ViewTreeObserver.OnPreDrawListener,
+        ViewTreeObserver.OnWindowFocusChangeListener,
         ViewGroup.OnHierarchyChangeListener,
         Runnable {
 
@@ -102,6 +103,8 @@ public final class TvRemote implements
     /** Until this time after the player opens, keep trying to select play/pause as the controls appear. */
     private long selectOnOpenUntil;
     private boolean outlineShown;
+    /** The window root whose overlay currently holds the outline. */
+    private WeakReference<View> outlineHost;
     private int lastL, lastT, lastR, lastB;
     /** Layout passes during which a start outside the content is still corrected. */
     private int startupPasses = 40;
@@ -133,6 +136,9 @@ public final class TvRemote implements
         vto.addOnGlobalLayoutListener(this);
         vto.addOnGlobalFocusChangeListener(this);
         vto.addOnPreDrawListener(this);
+        // Menus and sheets (an artist's "..." menu) are dialogs: windows of their own that this
+        // activity's listeners never see. They take window focus from the activity when they open.
+        vto.addOnWindowFocusChangeListener(this);
 
         installKeyHook();
         run();
@@ -147,10 +153,89 @@ public final class TvRemote implements
         decor.postDelayed(this, 100);
     }
 
+    // ---- dialogs ----------------------------------------------------------------
+
+    /** Root views of this activity's dialog windows that get the same treatment as the activity. */
+    private final WeakHashMap<View, Boolean> dialogRoots = new WeakHashMap<>();
+
+    private final Runnable findDialogs = new Runnable() {
+        @Override
+        public void run() {
+            try {
+                for (View root : rootViews()) {
+                    if (root == decor || dialogRoots.containsKey(root) || !belongsToActivity(root)) continue;
+                    dialogRoots.put(root, Boolean.TRUE);
+                    ViewTreeObserver vto = root.getViewTreeObserver();
+                    vto.addOnGlobalLayoutListener(TvRemote.this);
+                    vto.addOnGlobalFocusChangeListener(TvRemote.this);
+                    vto.addOnPreDrawListener(TvRemote.this);
+                    fixTree(root);
+                    if (DEBUG) Log.i(TAG, "dialog attached: " + describe(root));
+                    View f = root.findFocus();
+                    if (f != null) onGlobalFocusChanged(null, f);
+                }
+            } catch (Throwable t) {
+                Log.e(TAG, "dialog scan failed", t);
+            }
+        }
+    };
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        if (!hasFocus) {
+            // A dialog may be opening; its views appear over the next few frames.
+            decor.removeCallbacks(findDialogs);
+            decor.postDelayed(findDialogs, 50);
+            decor.postDelayed(findDialogs, 400);
+        } else {
+            // Back from a dialog: the outline belongs on the activity's selection again.
+            focused = decor.findFocus();
+            updateOutline();
+        }
+    }
+
+    /** Every window root in this process (hidden API, read-only use). */
+    private static java.util.List<View> rootViews() {
+        java.util.List<View> out = new java.util.ArrayList<>();
+        try {
+            Class<?> g = Class.forName("android.view.WindowManagerGlobal");
+            Object wmg = g.getMethod("getInstance").invoke(null);
+            try {
+                String[] names = (String[]) g.getMethod("getViewRootNames").invoke(wmg);
+                Method get = g.getMethod("getRootView", String.class);
+                for (String n : names) {
+                    Object v = get.invoke(wmg, n);
+                    if (v instanceof View) out.add((View) v);
+                }
+            } catch (NoSuchMethodException e) {
+                java.lang.reflect.Field f = g.getDeclaredField("mViews");
+                f.setAccessible(true);
+                for (Object v : (java.util.List<?>) f.get(wmg)) if (v instanceof View) out.add((View) v);
+            }
+        } catch (Throwable t) {
+            Log.e(TAG, "can't list windows", t);
+        }
+        return out;
+    }
+
+    private boolean belongsToActivity(View root) {
+        android.content.Context c = root.getContext();
+        for (int i = 0; c != null && i < 10; i++) {
+            if (c == activity) return true;
+            if (!(c instanceof android.content.ContextWrapper)) return false;
+            c = ((android.content.ContextWrapper) c).getBaseContext();
+        }
+        return false;
+    }
+
     /** Debounced pass over the whole view tree after layout changes. */
     @Override
     public void run() {
         try {
+            for (View root : new java.util.ArrayList<>(dialogRoots.keySet())) {
+                if (root.isAttachedToWindow()) fixTree(root);
+                else dialogRoots.remove(root);
+            }
             fixTree(decor);
             updatePlayerMode();
             View f = decor.findFocus();
@@ -212,6 +297,14 @@ public final class TvRemote implements
             if (childFocusable && !v.isClickable()
                     && g.getDescendantFocusability() == ViewGroup.FOCUS_BEFORE_DESCENDANTS) {
                 g.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+            }
+            // The app marks some layout cells focusable (the tiles in a menu sheet: Shuffle play,
+            // Start mix, Share). D-pad moves still stop on the cell itself, where OK does nothing
+            // and nothing is outlined, so it must not be a stop of its own. Lists and scroll views
+            // keep their focusability: they scroll toward focused items.
+            if (childFocusable && v.isFocusable() && !v.isClickable() && !v.isLongClickable()
+                    && !isList(v) && !isScroller(v)) {
+                v.setFocusable(false);
             }
         }
         return childFocusable || v.isFocusable();
@@ -306,6 +399,14 @@ public final class TvRemote implements
         return false;
     }
 
+    private static boolean isScroller(Object v) {
+        for (Class<?> c = v.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
+            String n = c.getName();
+            if (n.endsWith("ScrollView") || n.endsWith("ViewPager") || n.endsWith("ViewPager2")) return true;
+        }
+        return false;
+    }
+
     private static boolean isList(Object v) {
         if (v == null) return false;
         Class<?> c = v.getClass();
@@ -334,7 +435,7 @@ public final class TvRemote implements
         }
         if (newFocus == null || isContainer(newFocus)) {
             // handled above
-        } else if (!playerOpen && !isInPlayerBar(newFocus)) {
+        } else if (!playerOpen && !isInPlayerBar(newFocus) && newFocus.getRootView() == decor) {
             lastContentFocus = new WeakReference<>(newFocus);
         }
         updateBackCallback();
@@ -848,19 +949,22 @@ public final class TvRemote implements
                     && visibleAlpha(f) && playerAllowsOutline(f)
                     && f.getWidth() < decor.getWidth() * 0.95f
                     && !(playerOpen && f == video());
-            if (!show) {
-                if (outlineShown) {
-                    decor.getOverlay().remove(outline);
-                    outlineShown = false;
-                }
-                return;
+            // Draw in the focused view's own window: the activity, or a dialog over it.
+            View host = show ? f.getRootView() : null;
+            View old = outlineHost == null ? null : outlineHost.get();
+            if (outlineShown && old != host) {
+                if (old != null) old.getOverlay().remove(outline);
+                outlineShown = false;
             }
+            if (!show) return;
             f.getLocationInWindow(loc);
             int l = loc[0] - pad, t = loc[1] - pad;
             int r = loc[0] + f.getWidth() + pad, b = loc[1] + f.getHeight() + pad;
             if (!outlineShown) {
-                decor.getOverlay().add(outline);
+                host.getOverlay().add(outline);
+                outlineHost = new WeakReference<>(host);
                 outlineShown = true;
+                lastL = Integer.MIN_VALUE; // force new bounds in the new window
             }
             if (l != lastL || t != lastT || r != lastR || b != lastB) {
                 lastL = l; lastT = t; lastR = r; lastB = b;

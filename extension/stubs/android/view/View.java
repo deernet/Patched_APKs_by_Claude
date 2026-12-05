@@ -15,8 +15,9 @@ public class View {
   public boolean isAttachedToWindow(){throw new RuntimeException();} public boolean isShown(){throw new RuntimeException();}
   public void getLocationInWindow(int[] o){throw new RuntimeException();} public ViewOverlay getOverlay(){throw new RuntimeException();}
   public float getAlpha(){throw new RuntimeException();} public void clearFocus(){throw new RuntimeException();} public boolean hasFocus(){throw new RuntimeException();}
-public ViewTreeObserver getViewTreeObserver(){throw new RuntimeException();}
+public ViewTreeObserver getViewTreeObserver(){throw new RuntimeException();} public View getRootView(){throw new RuntimeException();} public final android.content.Context getContext(){throw new RuntimeException();}
   public boolean removeCallbacks(Runnable r){throw new RuntimeException();} public boolean postDelayed(Runnable r,long d){throw new RuntimeException();}
 }
+
 
 

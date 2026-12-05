@@ -64,7 +64,7 @@ Copy-Item "$out\patch-dex\classes.dex" "$out\bundle\classes.dex"
 Manifest-Version: 1.0
 Name: TV remote patches
 Description: Makes YouTube Music usable with a TV remote and stops the Continue watching pause
-Version: 0.1.3
+Version: 0.1.4
 Author: deernet
 License: GPLv3
 Patcher-Version: 2.8.2

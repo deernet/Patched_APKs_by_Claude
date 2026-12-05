@@ -12,6 +12,7 @@ Sideloaded onto a TV box, YouTube Music is a touch app: half the screen can't be
 - **Back** in the feed selects the now-playing bar, then **OK** opens the full player. Back again does what the app normally does.
 - **Full player:** play/pause is selected when it opens, and Left/Right reach previous, next, shuffle and repeat. When the controls have faded out, the first press only brings them back.
 - **Back in the player** closes it.
+- Menus and sheets (the ... menu on an artist, album or mix) work the same way: every button can be selected, with the outline.
 
 It only turns on for Android TV devices, or devices without a touchscreen, so a patched phone build behaves exactly like stock.
 
@@ -59,7 +60,7 @@ Morphe Desktop is a Java app, so this works anywhere Java 17+ runs.
    ```sh
    java -jar morphe-desktop-<version>-all.jar patch \
      -p https://github.com/MorpheApp/morphe-patches \
-     -p patches-0.1.3.mpp \
+     -p patches-0.1.4.mpp \
      -o ytm-tv.apk com.google.android.apps.youtube.music.apk
    ```
 
